@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Upload Wizard Form View -->
+    <record id="view_mfiles_upload_wizard_form" model="ir.ui.view">
+        <field name="name">mfiles.upload.wizard.form</field>
+        <field name="model">mfiles.upload.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Upload to M-Files">
+                <header>
+                    <!-- Progress indicator -->
+                    <div class="alert alert-info text-center" style="margin-bottom: 20px;">
+                        <strong>
+                            <span invisible="current_step != 'vault'">Step 1 of 5: Select Vault</span>
+                            <span invisible="current_step != 'object_type'">Step 2 of 5: Select
+                                Object Type</span>
+                            <span invisible="current_step != 'class'">Step 3 of 5: Select Class</span>
+                            <span invisible="current_step != 'properties'">Step 4 of 5: Review
+                                Properties</span>
+                            <span invisible="current_step != 'upload'">Step 5 of 5: Upload Document</span>
+                        </strong>
+                    </div>
+                </header>
+
+                <sheet>
+                    <!-- Step 1: Vault Selection -->
+                    <group invisible="current_step != 'vault'">
+                        <group colspan="2">
+                            <div class="alert alert-info">
+                                <p><i class="fa fa-info-circle" /> Choose which M-Files vault to
+                                    upload to.</p>
+                            </div>
+                        </group>
+
+                        <field name="vault_selection" widget="radio" required="1" />
+
+                        <!-- File upload visible from step 1 -->
+                        <group string="Document to Upload" colspan="2">
+                            <field name="file_name" placeholder="e.g., Invoice_2024.pdf" />
+                            <field name="file_data" filename="file_name" required="1" />
+                            <field name="file_size" readonly="1" invisible="not file_data" />
+                        </group>
+                    </group>
+
+                    <!-- Step 2: Object Type Selection -->
+                    <group invisible="current_step != 'object_type'">
+                        <group colspan="2">
+                            <div class="alert alert-info">
+                                <p>
+                                    <strong>Vault:</strong>
+                                    <field name="vault_name" readonly="1" class="oe_inline" />
+                                </p>
+                                <p><i class="fa fa-info-circle" /> Choose what type of object you're
+                                    creating.</p>
+                            </div>
+                        </group>
+
+                        <field name="object_type_selection" widget="radio" required="1" />
+                    </group>
+
+                    <!-- Step 3: Class Selection -->
+                    <group invisible="current_step != 'class'">
+                        <group colspan="2">
+                            <div class="alert alert-info">
+                                <p>
+                                    <strong>Object Type:</strong>
+                                    <field name="object_type_name" readonly="1" class="oe_inline" />
+                                </p>
+                                <p><i class="fa fa-info-circle" /> Choose the specific document
+                                    class.</p>
+                            </div>
+                        </group>
+
+                        <field name="class_selection" widget="radio" required="1" />
+                    </group>
+
+                    <!-- Step 4: Properties Review -->
+                    <group invisible="current_step != 'properties'">
+                        <group colspan="2">
+                            <div class="alert alert-info">
+                                <p>
+                                    <strong>Class:</strong>
+                                    <field name="class_name" readonly="1" class="oe_inline" />
+                                </p>
+                                <p><i class="fa fa-info-circle" /> Review the metadata properties
+                                    for this class.</p>
+                                <p class="text-muted">Note: Property value entry will be implemented
+                                    in a future update. For now, you can review what properties are
+                                    available.</p>
+                            </div>
+                        </group>
+
+                        <group colspan="2">
+                            <field name="property_display" nolabel="1" colspan="2" />
+                        </group>
+                    </group>
+
+                    <!-- Step 5: Upload & Review -->
+                    <group invisible="current_step != 'upload'">
+                        <group colspan="2">
+                            <div class="alert alert-success">
+                                <p><i class="fa fa-check-circle" /> Ready to upload! Review your
+                                    selections below.</p>
+                            </div>
+                        </group>
+
+                        <group string="M-Files Destination" col="2">
+                            <field name="vault_name" readonly="1" />
+                            <field name="object_type_name" readonly="1" />
+                            <field name="class_name" readonly="1" />
+                        </group>
+
+                        <group string="Document Details" col="2">
+                            <field name="file_name" readonly="1" />
+                            <field name="file_size" readonly="1" widget="integer" />
+                        </group>
+
+                        <group string="Upload Result" colspan="2" invisible="not upload_status">
+                            <field name="upload_status" readonly="1" nolabel="1" colspan="2"
+                                widget="html" />
+                        </group>
+                    </group>
+
+                    <!-- Hidden fields -->
+                    <field name="config_id" invisible="1" />
+                    <field name="current_step" invisible="1" />
+                    <field name="vault_list_cache" invisible="1" />
+                    <field name="object_types_cache" invisible="1" />
+                    <field name="classes_cache" invisible="1" />
+                    <field name="properties_cache" invisible="1" />
+                    <field name="vault_guid" invisible="1" />
+                    <field name="object_type_id" invisible="1" />
+                    <field name="class_id" invisible="1" />
+                </sheet>
+
+                <footer>
+                    <button string="Previous"
+                        name="action_previous_step"
+                        type="object"
+                        class="btn-secondary"
+                        invisible="current_step == 'vault'" />
+
+                    <button string="Next"
+                        name="action_next_step"
+                        type="object"
+                        class="btn-primary"
+                        invisible="current_step == 'upload'" />
+
+                    <button string="Upload to M-Files"
+                        name="action_next_step"
+                        type="object"
+                        class="btn-success"
+                        icon="fa-upload"
+                        invisible="current_step != 'upload'" />
+
+                    <button string="Cancel"
+                        class="btn-default"
+                        special="cancel" />
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <!-- Action to open wizard -->
+    <record id="action_mfiles_upload_wizard" model="ir.actions.act_window">
+        <field name="name">Upload to M-Files</field>
+        <field name="res_model">mfiles.upload.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

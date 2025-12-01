@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.mfiles</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base.res_config_settings_view_form" />
+        <field name="arch" type="xml">
+            <xpath expr="//div[@id='languages']" position="after">
+                <div id="mfiles_integration">
+                    <block title="M-Files Integration" name="mfiles_setting_container">
+                        <setting id="mfiles_default_server_url_setting"
+                            help="Default M-Files server URL for all users">
+                            <label for="mfiles_default_server_url"
+                                string="Default M-Files Server URL" />
+                            <div class="text-muted">
+                                This URL will be automatically populated when users create their
+                                M-Files configuration
+                            </div>
+                            <div class="content-group mt16">
+                                <field name="mfiles_default_server_url"
+                                    placeholder="http://192.168.111.15/REST/"
+                                    class="oe_inline" />
+                            </div>
+                        </setting>
+                    </block>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

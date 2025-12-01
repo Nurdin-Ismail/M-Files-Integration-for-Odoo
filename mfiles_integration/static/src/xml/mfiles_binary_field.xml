@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="mfiles_integration.BinaryField" t-inherit="web.BinaryField" t-inherit-mode="extension">
+        <xpath expr="//div[contains(@class, 'd-inline-flex')]" position="inside">
+            <button
+                class="btn btn-link btn-sm lh-1 fa fa-cloud o_mfiles_save_button"
+                data-tooltip="Save to M-Files"
+                aria-label="Save to M-Files"
+                t-on-click="onMFilesSave"
+                style="color: #0066cc;"
+            >
+            </button>
+        </xpath>
+    </t>
+
+</templates>
