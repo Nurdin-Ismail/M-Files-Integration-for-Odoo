@@ -68,9 +68,9 @@
         groups="base.group_system"
         sequence="30" />
 
-    <menuitem id="menu_mfiles_upload"
+    <!-- <menuitem id="menu_mfiles_upload"
         name="Upload Document"
         parent="menu_mfiles_root"
         action="mfiles_integration.action_mfiles_upload_wizard"
-        sequence="5" />
+        sequence="5" /> -->
 </odoo>

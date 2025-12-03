@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from odoo import models, fields, api, _
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 import requests
 import logging
 import json
@@ -41,6 +41,10 @@ class MFilesUserConfig(models.Model):
     # Token
     auth_token = fields.Char(string='Authentication Token', readonly=True)
     token_expiry = fields.Datetime(string='Token Expiry', readonly=True)
+
+    test_file = fields.Binary(string='Test File Upload', attachment=False,
+                               help='Upload a test file to M-Files using the cloud icon')
+    test_file_name = fields.Char(string='Test File Name')
     
     # Vaults
     vault_list = fields.Text(string='Available Vaults', readonly=True,
@@ -132,7 +136,7 @@ class MFilesUserConfig(models.Model):
                 auth_url,
                 json=auth_payload,
                 headers={'Content-Type': 'application/json'},
-                timeout=10,
+                timeout=20,
                 verify=False
             )
             
@@ -246,7 +250,7 @@ class MFilesUserConfig(models.Model):
             response = requests.get(
                 vaults_url,
                 headers={'X-Authentication': self.auth_token},
-                timeout=10,
+                timeout=20,
                 verify=False
             )
             
@@ -411,7 +415,7 @@ class MFilesUserConfig(models.Model):
                 auth_url,
                 json=auth_payload,
                 headers={'Content-Type': 'application/json'},
-                timeout=10,
+                timeout=20,
                 verify=False
             )
             
@@ -478,7 +482,7 @@ class MFilesUserConfig(models.Model):
             response = requests.get(
                 url,
                 headers={'X-Authentication': vault_token},
-                timeout=10,
+                timeout=20,
                 verify=False
             )
             
@@ -540,7 +544,7 @@ class MFilesUserConfig(models.Model):
             response = requests.get(
                 url,
                 headers={'X-Authentication': vault_token},
-                timeout=10,
+                timeout=20,
                 verify=False
             )
             
@@ -614,60 +618,57 @@ class MFilesUserConfig(models.Model):
             raise ValidationError(_("Failed to get property definitions.\n\nError: %s") % str(e))
 
     def get_value_list_items(self, vault_guid, valuelist_id):
-        """Get items from a value list"""
+        """Get value list items from M-Files"""
         self.ensure_one()
         
-        if not vault_guid.startswith('{'):
-            vault_guid = f"{{{vault_guid}}}"
-        
-        # Get token
-        import json
-        vault_token = None
-        if self.vault_list:
-            try:
+        try:
+            # Get token from vault list (same pattern as get_object_types)
+            vault_token = None
+            if self.vault_list:
+                import json
                 vaults = json.loads(self.vault_list)
                 for vault in vaults:
                     if vault.get('GUID') == vault_guid:
-                        vault_token = vault.get('Authentication')
+                        vault_token = vault.get('Authentication')  # ← 'Authentication', not 'token'!
+                        _logger.info("Using token from vault list")
                         break
-            except:
-                pass
-        
-        if not vault_token:
-            vault_token = self.get_vault_token(vault_guid)
-        
-        server_url = self._normalize_url(self.server_url)
-        vault_guid_clean = vault_guid.strip('{}')
-        
-        # Correct endpoint
-        url = f"{server_url}/structure/valuelists/{valuelist_id}/items?vault={vault_guid_clean}"
-        
-        _logger.info(f"=== Fetching Value List Items ===")
-        _logger.info(f"URL: {url}")
-        
-        try:
+            
+            if not vault_token:
+                vault_token = self.get_vault_token(vault_guid)
+            
+            server_url = self._normalize_url(self.server_url)
+            vault_guid_clean = vault_guid.strip('{}')
+            
+            # Correct endpoint WITHOUT /structure/
+            url = f"{server_url}/valuelists/{valuelist_id}/items"
+            params = {'vault': vault_guid_clean}
+            
+            _logger.info(f"=== Fetching Value List Items ===")
+            _logger.info(f"URL: {url}?vault={params['vault']}")
+            
             response = requests.get(
                 url,
+                params=params,
                 headers={'X-Authentication': vault_token},
-                timeout=10,
+                timeout=30,
                 verify=False
             )
             
             _logger.info(f"Response Status: {response.status_code}")
-            response.raise_for_status()
             
-            items = response.json()
+            if response.status_code != 200:
+                response.raise_for_status()
+            
+            response_data = response.json()
+            items = response_data.get('Items', [])  # ✅ Extract the actual list
             _logger.info(f"✓ Found {len(items)} items")
+
             return items
             
-        except requests.exceptions.HTTPError as e:
-            _logger.error(f"HTTP Error: {e}")
-            raise ValidationError(_("Failed to get value list items.\n\nError: %s") % str(e))
-            
         except Exception as e:
-            _logger.exception("Unexpected error getting value list items")
-            raise ValidationError(_("Error: %s") % str(e))
-        
+            _logger.error(f"HTTP Error: {e}")
+            raise ValidationError(_(f"Failed to get value list items.\n\nError: {e}"))
+            
 
 
     def action_test_metadata(self):
@@ -798,7 +799,7 @@ class MFilesUserConfig(models.Model):
                     response = requests.get(
                         url,
                         headers={'X-Authentication': vault_token},
-                        timeout=10,
+                        timeout=20,
                         verify=False
                     )
                     
@@ -880,7 +881,7 @@ class MFilesUserConfig(models.Model):
                     response = requests.get(
                         url,
                         headers={'X-Authentication': vault_token},
-                        timeout=10,
+                        timeout=20,
                         verify=False
                     )
                     
@@ -1031,7 +1032,7 @@ class MFilesUserConfig(models.Model):
                     response = requests.get(
                         url,
                         headers={'X-Authentication': vault_token},
-                        timeout=10,
+                        timeout=20,
                         verify=False
                     )
                     
@@ -1072,3 +1073,211 @@ class MFilesUserConfig(models.Model):
         except Exception as e:
             _logger.exception("Endpoint test failed")
             raise ValidationError(_("Test failed:\n\n%s") % str(e))
+        
+
+
+
+
+    def fetch_vaults(self):
+        """Fetch vaults and return them (doesn't store in vault_list)"""
+        self.ensure_one()
+        
+        try:
+            if not self.auth_token:
+                # Try to get a token first
+                self.action_test_connection()
+            
+            server_url = self._normalize_url(self.server_url)
+            vaults_url = f"{server_url}/server/vaults"
+            
+            _logger.info(f"=== Fetching Vaults (for wizard) ===")
+            _logger.info(f"URL: {vaults_url}")
+            
+            response = requests.get(
+                vaults_url,
+                headers={'X-Authentication': self.auth_token},
+                timeout=20,
+                verify=False
+            )
+            
+            _logger.info(f"Response Status: {response.status_code}")
+            response.raise_for_status()
+            
+            vaults = response.json()
+            
+            if not isinstance(vaults, list):
+                raise ValidationError(_("Invalid response format from M-Files"))
+            
+            _logger.info(f"✓ Fetched {len(vaults)} vaults")
+            
+            # Store them in vault_list for future use
+            self.write({
+                'vault_list': json.dumps(vaults, indent=2),
+            })
+            
+            return vaults
+            
+        except requests.exceptions.HTTPError as e:
+            _logger.error(f"HTTP Error: {e}")
+            raise ValidationError(_(
+                "Failed to fetch vaults.\n\n"
+                "Error: %s\n\n"
+                "Please check your M-Files connection in:\n"
+                "M-Files → Configuration → My M-Files Settings"
+            ) % str(e))
+            
+        except Exception as e:
+            _logger.exception("Failed to fetch vaults")
+            raise ValidationError(_("Error fetching vaults: %s") % str(e))
+        
+
+    def upload_file(self, vault_guid, file_data, filename):
+        """Upload file bytes to M-Files and return UploadID"""
+        self.ensure_one()
+        
+        try:
+            # Get authentication token
+            vault_token = None
+            if self.vault_list:
+                vaults = json.loads(self.vault_list)
+                for vault in vaults:
+                    if vault.get('GUID') == vault_guid:
+                        vault_token = vault.get('Authentication')
+                        break
+            
+            if not vault_token:
+                vault_token = self.get_vault_token(vault_guid)
+            
+            server_url = self._normalize_url(self.server_url)
+            url = f"{server_url}/files"
+            
+            _logger.info("=== Uploading File ===")
+            _logger.info(f"URL: {url}")
+            _logger.info(f"Filename: {filename}")
+            
+            # Handle file data - it might be base64 string or bytes
+            import base64
+            if isinstance(file_data, str):
+                # It's a base64 string, decode it
+                try:
+                    file_bytes = base64.b64decode(file_data)
+                except Exception as e:
+                    _logger.error(f"Failed to decode base64 string: {e}")
+                    _logger.error(f"Data type: {type(file_data)}")
+                    _logger.error(f"Data length: {len(file_data) if file_data else 0}")
+                    _logger.error(f"First 100 chars: {file_data[:100] if file_data else 'None'}")
+                    raise
+            elif isinstance(file_data, bytes):
+                # It's already bytes, use as-is
+                file_bytes = file_data
+            else:
+                raise ValidationError(_("Invalid file data type: %s") % type(file_data))
+            
+            _logger.info(f"File size: {len(file_bytes)} bytes")
+            
+            # Prepare multipart upload
+            files = {
+                'file': (filename, file_bytes, 'application/octet-stream')
+            }
+            
+            response = requests.post(
+                url,
+                files=files,
+                headers={'X-Authentication': vault_token},
+                timeout=60,
+                verify=False
+            )
+            
+            _logger.info(f"Response Status: {response.status_code}")
+            
+            if response.status_code != 200:
+                _logger.error(f"Response: {response.text}")
+                response.raise_for_status()
+            
+            result = response.json()
+            upload_id = result.get('UploadID')
+            
+            _logger.info(f"✓ Upload successful, UploadID: {upload_id}")
+            
+            return upload_id
+            
+        except Exception as e:
+            _logger.error(f"File upload failed: {e}", exc_info=True)
+            raise ValidationError(_("Failed to upload file.\n\nError: %s") % str(e))
+
+
+    def create_object(self, vault_guid, object_type_id, class_id, property_values, upload_id, filename, file_size):
+        """Create M-Files object with metadata"""
+        self.ensure_one()
+        
+        try:
+            # Get authentication token
+            vault_token = None
+            if self.vault_list:
+                vaults = json.loads(self.vault_list)
+                for vault in vaults:
+                    if vault.get('GUID') == vault_guid:
+                        vault_token = vault.get('Authentication')
+                        break
+            
+            if not vault_token:
+                vault_token = self.get_vault_token(vault_guid)
+            
+            server_url = self._normalize_url(self.server_url)
+            vault_guid_clean = vault_guid.strip('{}')
+            url = f"{server_url}/objects/{object_type_id}"
+            
+            _logger.info("=== Creating M-Files Object ===")
+            _logger.info(f"URL: {url}?vault={vault_guid_clean}")
+            _logger.info(f"Object Type: {object_type_id}")
+            _logger.info(f"Class: {class_id}")
+            
+            # Extract filename and extension
+            import os
+            file_title, file_ext = os.path.splitext(filename)
+            file_ext = file_ext.lstrip('.')  # Remove leading dot
+            
+            # Build request body
+            body = {
+                "PropertyValues": property_values,
+                "Files": [{
+                    "UploadID": upload_id,
+                    "Title": file_title,
+                    "Extension": file_ext,
+                    "Size": file_size  # ← ADD THIS LINE
+                }]
+            }
+            
+            _logger.info(f"Property values count: {len(property_values)}")
+            _logger.info(f"Request body: {json.dumps(body, indent=2)}")
+            
+            response = requests.post(
+                url,
+                params={'vault': vault_guid_clean},
+                json=body,
+                headers={
+                    'X-Authentication': vault_token,
+                    'Content-Type': 'application/json'
+                },
+                timeout=60,
+                verify=False
+            )
+            
+            _logger.info(f"Response Status: {response.status_code}")
+            
+            if response.status_code not in [200, 201]:
+                _logger.error(f"Response: {response.text}")
+                response.raise_for_status()
+            
+            result = response.json()
+            obj_ver = result.get('ObjVer', {})
+            object_id = obj_ver.get('ID')
+            
+            _logger.info(f"✓ Object created successfully, ID: {object_id}")
+            _logger.info(f"Full response: {json.dumps(result, indent=2)}")
+            
+            return result
+            
+        except Exception as e:
+            _logger.error(f"Object creation failed: {e}", exc_info=True)
+            raise ValidationError(_("Failed to create M-Files object.\n\nError: %s") % str(e))

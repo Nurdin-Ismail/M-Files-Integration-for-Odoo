@@ -89,6 +89,10 @@
                         <field name="connection_message" readonly="1" widget="text" nolabel="1"
                             colspan="2" />
                     </group>
+                    <group string="Test M-Files Upload" invisible="not is_connected">
+                        <field name="test_file_name" invisible="1" />
+                        <field name="test_file" filename="test_file_name" />
+                    </group>
 
                     <group string="Available Vaults" invisible="not vault_list">
                         <field name="vault_list" readonly="1" widget="text" nolabel="1" colspan="2" />
