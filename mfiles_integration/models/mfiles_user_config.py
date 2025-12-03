@@ -588,7 +588,6 @@ class MFilesUserConfig(models.Model):
             
             server_url = self._normalize_url(self.server_url)
             
-            # CORRECTED ENDPOINT: /structure/properties (not propertydefinitions)
             url = f"{server_url}/structure/properties?vault={vault_guid_clean}"
             
             _logger.info("=== Fetching Property Definitions ===")
@@ -622,14 +621,13 @@ class MFilesUserConfig(models.Model):
         self.ensure_one()
         
         try:
-            # Get token from vault list (same pattern as get_object_types)
             vault_token = None
             if self.vault_list:
                 import json
                 vaults = json.loads(self.vault_list)
                 for vault in vaults:
                     if vault.get('GUID') == vault_guid:
-                        vault_token = vault.get('Authentication')  # ← 'Authentication', not 'token'!
+                        vault_token = vault.get('Authentication')  
                         _logger.info("Using token from vault list")
                         break
             
@@ -639,7 +637,7 @@ class MFilesUserConfig(models.Model):
             server_url = self._normalize_url(self.server_url)
             vault_guid_clean = vault_guid.strip('{}')
             
-            # Correct endpoint WITHOUT /structure/
+            
             url = f"{server_url}/valuelists/{valuelist_id}/items"
             params = {'vault': vault_guid_clean}
             
@@ -660,7 +658,7 @@ class MFilesUserConfig(models.Model):
                 response.raise_for_status()
             
             response_data = response.json()
-            items = response_data.get('Items', [])  # ✅ Extract the actual list
+            items = response_data.get('Items', [])  
             _logger.info(f"✓ Found {len(items)} items")
 
             return items
@@ -1244,7 +1242,7 @@ class MFilesUserConfig(models.Model):
                     "UploadID": upload_id,
                     "Title": file_title,
                     "Extension": file_ext,
-                    "Size": file_size  # ← ADD THIS LINE
+                    "Size": file_size 
                 }]
             }
             

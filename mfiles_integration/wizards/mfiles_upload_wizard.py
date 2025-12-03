@@ -195,7 +195,7 @@ class MFilesUploadWizard(models.TransientModel):
                 property_values,
                 upload_id,
                 self.file_name,
-                self.file_size  # ← ADD THIS LINE
+                self.file_size  
             )
             
             obj_id = result.get('ObjVer', {}).get('ID')
@@ -562,7 +562,6 @@ class MFilesUploadWizard(models.TransientModel):
                     _logger.info(f"Skipping automatic property: {prop_id} ({prop_def.get('Name')})")
                     continue
                 
-                # INCLUDE everything else, even if UpdateType = 0 (read-only)
                 
                 data_type = prop_def.get('DataType', 1)
                 
